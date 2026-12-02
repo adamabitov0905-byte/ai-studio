@@ -177,6 +177,12 @@
   var barEl = document.getElementById("bar");
   var videoOpts = document.getElementById("videoOpts");
 
+  var tokenEl = document.getElementById("token");
+  try { tokenEl.value = localStorage.getItem("pollinations_token") || ""; } catch (e) {}
+  tokenEl.addEventListener("change", function(){
+    try { localStorage.setItem("pollinations_token", tokenEl.value.trim()); } catch (e) {}
+  });
+
   var lastUrl = null;
   var lastBlob = null;
   var lastExt = "jpg";
@@ -206,8 +212,15 @@
     return st ? base + ", " + st : base;
   }
 
+  function tokenValue(){
+    var el = document.getElementById("token");
+    return el ? el.value.trim() : "";
+  }
+
   function imageUrl(seed, s){
     var q = "width=" + s.w + "&height=" + s.h + "&seed=" + seed + "&nologo=true&model=flux";
+    var t = tokenValue();
+    if (t) q += "&token=" + encodeURIComponent(t);
     return "https://image.pollinations.ai/prompt/" + encodeURIComponent(buildPrompt()) + "?" + q;
   }
 
@@ -241,8 +254,7 @@
   }
 
   function startCooldown(){
-    var note = document.getElementById("token").value.trim();
-    readyAt = Date.now() + (note ? 1500 : COOLDOWN);
+    readyAt = Date.now() + (tokenValue() ? 1500 : COOLDOWN);
   }
 
   function resetResult(){
