@@ -224,13 +224,28 @@
     return "https://image.pollinations.ai/prompt/" + encodeURIComponent(buildPrompt()) + "?" + q;
   }
 
-  function loadImage(url){
+  async function fetchImageBlobUrl(url){
+    var res = await fetch(url, { cache: "no-store" });
+    var ct = (res.headers.get("content-type") || "").toLowerCase();
+    if (!res.ok || ct.indexOf("image") === -1) {
+      var msg = "Сервис не отдал картинку (код " + res.status + ")";
+      try {
+        var j = await res.json();
+        var m = j && j.error && j.error.message;
+        if (m) msg = m;
+      } catch (e) {}
+      throw new Error(msg);
+    }
+    var blob = await res.blob();
+    return URL.createObjectURL(blob);
+  }
+
+  function imgFromUrl(u){
     return new Promise(function(resolve, reject){
       var img = new Image();
-      img.crossOrigin = "anonymous";
       img.onload = function(){ resolve(img); };
-      img.onerror = function(){ reject(new Error("Не удалось загрузить кадр")); };
-      img.src = url;
+      img.onerror = function(){ reject(new Error("Файл повреждён")); };
+      img.src = u;
     });
   }
 
@@ -282,10 +297,11 @@
     await waitCooldown();
     var url = imageUrl(seed, s);
     startCooldown();
-    await loadImage(url);
+    var blobUrl = await fetchImageBlobUrl(url);
+    await imgFromUrl(blobUrl);
     seedEl.value = String(seed + 1);
     setProgress(3, 3, "Готово");
-    showImage(url);
+    showImage(blobUrl);
   }
 
   async function generateVideo(){
@@ -301,7 +317,8 @@
       setProgress(i, count + 2, "Кадр " + (i + 1) + " из " + count);
       await waitCooldown();
       startCooldown();
-      frames.push(await loadImage(imageUrl(baseSeed + i, s)));
+      var frameUrl = await fetchImageBlobUrl(imageUrl(baseSeed + i, s));
+      frames.push(await imgFromUrl(frameUrl));
     }
     seedEl.value = String(baseSeed + count);
 
