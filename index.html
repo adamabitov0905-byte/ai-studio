@@ -218,10 +218,15 @@
   }
 
   function imageUrl(seed, s){
-    var q = "width=" + s.w + "&height=" + s.h + "&seed=" + seed + "&nologo=true&model=flux";
     var t = tokenValue();
-    if (t) q += "&token=" + encodeURIComponent(t);
-    return "https://image.pollinations.ai/prompt/" + encodeURIComponent(buildPrompt()) + "?" + q;
+    var base = t ? "https://gen.pollinations.ai/image/" : "https://image.pollinations.ai/prompt/";
+    var q = "width=" + s.w + "&height=" + s.h + "&seed=" + seed;
+    if (t) {
+      q += "&model=black-forest-labs/flux.1-schnell&key=" + encodeURIComponent(t);
+    } else {
+      q += "&nologo=true&model=flux";
+    }
+    return base + encodeURIComponent(buildPrompt()) + "?" + q;
   }
 
   async function fetchImageBlobUrl(url){
@@ -311,6 +316,38 @@
     var baseSeed = Number(seedEl.value) || 0;
     var motion = zoomEl.value;
     resetResult();
+
+    var t = tokenValue();
+    if (t) {
+      setProgress(1, 3, "Генерирую видео (30–90 секунд)…");
+      var vu = "https://gen.pollinations.ai/video/" + encodeURIComponent(buildPrompt()) +
+        "?model=alibaba/wan-2.2-fast&duration=4&key=" + encodeURIComponent(t);
+      var vres = await fetch(vu, { cache: "no-store" });
+      var vct = (vres.headers.get("content-type") || "").toLowerCase();
+      if (!vres.ok || vct.indexOf("video") === -1) {
+        var vm = "Видео не получилось (код " + vres.status + ")";
+        try {
+          var vj = await vres.json();
+          if (vj && vj.error && vj.error.message) vm = vj.error.message;
+        } catch (e) {}
+        throw new Error(vm);
+      }
+      var vblob = await vres.blob();
+      var vurl = URL.createObjectURL(vblob);
+      var vEl = document.createElement("video");
+      vEl.src = vurl;
+      vEl.controls = true;
+      vEl.autoplay = true;
+      vEl.loop = true;
+      vEl.playsInline = true;
+      stage.appendChild(vEl);
+      lastBlob = vblob;
+      lastUrl = vurl;
+      lastExt = "mp4";
+      dlBtn.style.display = "block";
+      setProgress(3, 3, "Готово: " + (vblob.size / 1024 / 1024).toFixed(1) + " МБ");
+      return;
+    }
 
     var frames = [];
     for (var i = 0; i < count; i++) {
