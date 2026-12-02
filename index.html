@@ -319,34 +319,38 @@
 
     var t = tokenValue();
     if (t) {
-      setProgress(1, 3, "Генерирую видео (30–90 секунд)…");
-      var vu = "https://gen.pollinations.ai/video/" + encodeURIComponent(buildPrompt()) +
-        "?model=alibaba/wan-2.2-fast&duration=4&key=" + encodeURIComponent(t);
-      var vres = await fetch(vu, { cache: "no-store" });
-      var vct = (vres.headers.get("content-type") || "").toLowerCase();
-      if (!vres.ok || vct.indexOf("video") === -1) {
-        var vm = "Видео не получилось (код " + vres.status + ")";
+      setProgress(1, 3, "Пробую видео-модель…");
+      try {
+        var vu = "https://gen.pollinations.ai/video/" + encodeURIComponent(buildPrompt()) +
+          "?model=alibaba/wan-2.2-fast&duration=4&key=" + encodeURIComponent(t);
+        var vres = await fetch(vu, { cache: "no-store" });
+        var vct = (vres.headers.get("content-type") || "").toLowerCase();
+        if (vres.ok && vct.indexOf("video") !== -1) {
+          var vblob = await vres.blob();
+          var vurl = URL.createObjectURL(vblob);
+          var vEl = document.createElement("video");
+          vEl.src = vurl;
+          vEl.controls = true;
+          vEl.autoplay = true;
+          vEl.loop = true;
+          vEl.playsInline = true;
+          stage.appendChild(vEl);
+          lastBlob = vblob;
+          lastUrl = vurl;
+          lastExt = "mp4";
+          dlBtn.style.display = "block";
+          setProgress(3, 3, "Готово: " + (vblob.size / 1024 / 1024).toFixed(1) + " МБ");
+          return;
+        }
+        var vm = "Видео-модель недоступна (код " + vres.status + ")";
         try {
           var vj = await vres.json();
           if (vj && vj.error && vj.error.message) vm = vj.error.message;
         } catch (e) {}
-        throw new Error(vm);
+        statusEl.textContent = vm + " — собираю клип из кадров";
+      } catch (e) {
+        statusEl.textContent = "Видео-модель недоступна — собираю клип из кадров";
       }
-      var vblob = await vres.blob();
-      var vurl = URL.createObjectURL(vblob);
-      var vEl = document.createElement("video");
-      vEl.src = vurl;
-      vEl.controls = true;
-      vEl.autoplay = true;
-      vEl.loop = true;
-      vEl.playsInline = true;
-      stage.appendChild(vEl);
-      lastBlob = vblob;
-      lastUrl = vurl;
-      lastExt = "mp4";
-      dlBtn.style.display = "block";
-      setProgress(3, 3, "Готово: " + (vblob.size / 1024 / 1024).toFixed(1) + " МБ");
-      return;
     }
 
     var frames = [];
