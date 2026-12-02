@@ -107,14 +107,17 @@
         </div>
       </div>
 
+      <label for="token">Токен Pollinations (необязательно, снимает лимит)</label>
+      <input id="token" type="text" placeholder="получить бесплатно: enter.pollinations.ai">
+
       <div id="videoOpts" style="display:none">
         <div class="row">
           <div>
-            <label for="frames">Кадров</label>
+            <label for="frames">Кадров (каждый — 45 сек ожидания)</label>
             <select id="frames">
-              <option value="8">8</option>
-              <option value="16" selected>16</option>
-              <option value="24">24</option>
+              <option value="1" selected>1 (быстро, движение камеры)</option>
+              <option value="2">2</option>
+              <option value="4">4 (около 3 минут)</option>
             </select>
           </div>
           <div>
@@ -140,8 +143,11 @@
       <div class="bar"><i id="bar"></i></div>
 
       <div class="note">
-        Картинки генерирует открытый сервис Pollinations (бесплатно, без ключа).
-        Видео собирается в твоём браузере из сгенерированных кадров и скачивается в WebM.
+        Картинки генерирует открытый сервис Pollinations — бесплатно, без ключа.
+        Бесплатный лимит: 1 картинка в 45 секунд. Приложение само выжидает паузу,
+        чтобы вместо картинки не пришла рекламная заглушка.
+        Токен с <a href="https://enter.pollinations.ai" target="_blank" rel="noopener">enter.pollinations.ai</a> снимает лимит.
+        Видео собирается в браузере из кадров и скачивается в WebM.
       </div>
     </section>
 
@@ -221,6 +227,24 @@
     statusEl.textContent = text || (total ? done + " / " + total : "");
   }
 
+  var COOLDOWN = 45000;
+  var readyAt = 0;
+
+  async function waitCooldown(){
+    var left = readyAt - Date.now();
+    while (left > 0) {
+      statusEl.textContent = "Лимит бесплатного сервиса: ждём " + Math.ceil(left / 1000) + " с";
+      barEl.style.width = Math.max(0, Math.round((1 - left / COOLDOWN) * 100)) + "%";
+      await new Promise(function(r){ setTimeout(r, 250); });
+      left = readyAt - Date.now();
+    }
+  }
+
+  function startCooldown(){
+    var note = document.getElementById("token").value.trim();
+    readyAt = Date.now() + (note ? 1500 : COOLDOWN);
+  }
+
   function resetResult(){
     stage.innerHTML = "";
     dlBtn.style.display = "none";
@@ -241,10 +265,13 @@
   async function generateImage(){
     var s = size();
     var seed = Number(seedEl.value) || 0;
-    var url = imageUrl(seed, s);
     resetResult();
     setProgress(1, 3, "Генерирую картинку…");
+    await waitCooldown();
+    var url = imageUrl(seed, s);
+    startCooldown();
     await loadImage(url);
+    seedEl.value = String(seed + 1);
     setProgress(3, 3, "Готово");
     showImage(url);
   }
@@ -260,8 +287,11 @@
     var frames = [];
     for (var i = 0; i < count; i++) {
       setProgress(i, count + 2, "Кадр " + (i + 1) + " из " + count);
+      await waitCooldown();
+      startCooldown();
       frames.push(await loadImage(imageUrl(baseSeed + i, s)));
     }
+    seedEl.value = String(baseSeed + count);
 
     setProgress(count, count + 2, "Собираю видео…");
 
